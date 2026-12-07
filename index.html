@@ -119,6 +119,25 @@ mark{background:var(--hl);color:inherit;border-radius:3px;padding:0 1px}
 #lapm .row{display:flex;gap:8px}#lapm .row .btn{flex:1}
 #lapPh{display:flex;gap:8px;flex-wrap:wrap}#lapPh .th{position:relative}#lapPh img{width:96px;height:96px;object-fit:cover;border-radius:8px;display:block}
 #lapPh .th button{position:absolute;top:2px;right:2px;border:0;border-radius:50%;width:22px;height:22px;background:rgba(0,0,0,.65);color:#fff;cursor:pointer}
+#stk{position:fixed;inset:0;z-index:170;background:var(--bg);color:var(--tx);display:none;flex-direction:column}
+#stk .stop{display:flex;gap:8px;align-items:center;padding:8px 10px;background:var(--card);border-bottom:1px solid var(--bd)}
+#stk .stop b{flex:1}
+#stkCtl{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px;background:var(--card);border-bottom:1px solid var(--bd);font-size:12px;color:var(--mut)}
+#stkCtl label{display:flex;flex-direction:column;gap:3px}
+#stkCtl .w{grid-column:1/-1}
+#stkCtl select,#stkCtl input{padding:7px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx);font-size:14px;width:100%;box-sizing:border-box}
+#stkInfo{padding:8px 12px;font-size:13px;color:var(--mut)}
+#stkBody{flex:1;min-height:0;overflow:auto;padding:0 8px 16px;-webkit-overflow-scrolling:touch}
+.sk{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:10px 12px;margin-bottom:8px}
+.sk .skh{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.sk .skd{font-weight:700;font-size:15px;word-break:break-word}
+.sk .skp{color:var(--mut);font-size:11px;white-space:nowrap}
+.sk .skn{font-size:22px;font-weight:800;margin-top:2px}
+.sk .skn.z{color:var(--bad)}.sk .skn.l{color:var(--warn)}
+.sk .skn small{font-size:12px;font-weight:500;color:var(--mut);margin-left:8px}
+.sk .skl{margin-top:6px;font-size:13px;color:var(--mut);line-height:1.5}
+.sk .skl b{color:var(--tx)}
+.sk .skt{display:inline-block;font-size:11px;padding:1px 8px;border-radius:999px;border:1px solid var(--bad);color:var(--bad);margin-left:6px}
 #lapv{position:fixed;inset:0;z-index:160;background:#111;color:#fff;display:none;overflow:auto}
 #lapv .top{position:sticky;top:0;background:#111;border-bottom:1px solid #333;padding:8px 10px;display:flex;gap:8px;align-items:center;z-index:2}
 #lapv .lp{border-bottom:1px solid #333;padding:12px}#lapv .lph{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}#lapv .lph img{height:110px;border-radius:6px}
@@ -155,6 +174,7 @@ mark{background:var(--hl);color:inherit;border-radius:3px;padding:0 1px}
   <span id="lFlag" style="display:none;align-items:center;gap:6px" title="Exp sebelum tgl transaksi, umur simpan jauh dari umur simpan paling sering (modus per penerimaan) barang yang sama, ED/tgl transaksi LPN sama beda antar tab, exp beda dari lot lain di tgl transaksi yang sama, umur >5 tahun, atau tgl transaksi di masa depan"><label style="cursor:pointer"><input type="checkbox" id="oFlag"> <b class="x0">⚠ Curiga salah input exp</b> <span id="nFlag"></span></label><select id="oSens" title="Sensitivitas deteksi"><option value="l">Longgar</option><option value="m" selected>Sedang</option><option value="k">Ketat</option></select></span>
   <button class="btn sec" id="bReset" style="display:none">Reset filter</button>
   <button class="btn sec" id="bView" title="Tampilan kartu: semua isi satu baris terlihat tanpa geser kanan-kiri">Kartu</button>
+  <button class="btn sec" id="bStk" title="Daftar barang yang stoknya menipis / mau habis">Stok menipis</button>
   <button class="btn sec" id="bImg" title="Buat gambar PNG dari data yang sedang tampil (sesuai filter &amp; urutan)">Gambar</button>
   <button class="btn sec" id="bFit" title="Perkecil kolom &amp; huruf supaya semua kolom muat selebar layar (untuk screenshot)">Mode SS</button>
   <button class="btn sec" id="bLaps" title="Laporan ED beda yang sudah difoto">Laporan (0)</button>
@@ -206,6 +226,24 @@ mark{background:var(--hl);color:inherit;border-radius:3px;padding:0 1px}
 <div id="imgv">
   <div id="imgt"><button class="btn sec" id="imgClose">Tutup</button><button class="btn sec" id="imgCols">Ubah kolom</button><span>Tekan Simpan, atau screenshot layar ini (gambar sudah selebar layar)</span></div>
   <div id="imgb"></div>
+</div>
+<div id="stk">
+  <div class="stop"><button class="btn sec" id="stkClose">Tutup</button><b>Stok menipis</b><button class="btn sec" id="stkCsv">CSV</button></div>
+  <div id="stkCtl">
+    <label class="w">Cari
+      <select id="stkMode">
+        <option value="total">Total semua lokasi menipis (mau habis)</option>
+        <option value="turun">Picking menipis, Reserve masih ada (perlu turun)</option>
+      </select>
+    </label>
+    <label>Batas qty ≤ <input type="number" id="stkLim" min="0" step="1" inputmode="numeric"></label>
+    <label>Hitung dari
+      <select id="stkBasis"><option value="ava">Tersedia (S_AVA_QTY)</option><option value="avacom">Tersedia + commit</option></select>
+    </label>
+    <label class="w">Grup <select id="stkGrp"><option value="">Semua grup</option></select></label>
+  </div>
+  <div id="stkInfo"></div>
+  <div id="stkBody"></div>
 </div>
 <div id="lapm"><div class="box">
   <b>📷 Lapor ED beda</b><div id="lapInfo" style="font-size:14px"></div>
@@ -925,6 +963,104 @@ $("cKey").onclick=()=>{
   if(tryCmp({...cmp}))lsSet("cmpkey2",v);else{cmpKey=old;}
 };
 $("cOff").onclick=()=>cmpOff();
+
+/* ---------- Stok menipis / mau habis ---------- */
+/* Per barang (PLU_VITAL, bila tidak ada pakai DESCRIPTION) pada tab yang sedang dibuka:
+   - "total": jumlah semua lokasi <= batas.
+   - "turun": barang yang punya lokasi Picking dengan jumlah di Picking <= batas, sedangkan Reserve masih ada (perlu diturunkan).
+     Barang yang tidak punya baris Picking sama sekali tidak ikut (banyak SKU memang reserve-only; baris qty 0 juga tidak muncul di SOH). */
+let stk={mode:"total",lim:10,basis:"ava",grp:""};
+try{const j=JSON.parse(lsGet("stk1")||"null");if(j&&typeof j==="object")stk={...stk,...j};}catch(e){}
+function stkCompute(s,o){
+  const f=n=>s.hdr.findIndex(h=>norm(h)===n);
+  const C={plu:f("pluvital"),desc:f("description"),loc:f("location"),ava:f("savaqty"),com:f("commqty"),us:f("usage"),grp:f("groupname")};
+  if(C.ava<0)return{err:"Kolom S_AVA_QTY tidak ada di tab ini. Cek tombol Kolom."};
+  if(C.plu<0&&C.desc<0)return{err:"Kolom PLU_VITAL atau DESCRIPTION tidak ada di tab ini. Cek tombol Kolom."};
+  if(o.mode==="turun"&&C.us<0)return{err:"Mode ini butuh kolom USAGE. Cek tombol Kolom."};
+  const num=v=>{const x=parseFloat(String(v||"").replace(",","."));return x===x?x:0;};
+  const map=new Map();let nRows=0;
+  for(let r=0;r<s.nr;r++){
+    const row=s.rows[r];
+    if(o.grp&&C.grp>=0&&row[C.grp]!==o.grp)continue;
+    const plu=C.plu>=0?(row[C.plu]||""):"",desc=C.desc>=0?(row[C.desc]||""):"";
+    const key=plu||desc;if(!key)continue;
+    nRows++;
+    let it=map.get(key);
+    if(!it)map.set(key,it={plu,desc,tot:0,pick:0,res:0,oth:0,com:0,hasPick:false,rows:[]});
+    const a=num(row[C.ava]),c=C.com>=0?num(row[C.com]):0,q=o.basis==="avacom"?a+c:a;
+    it.tot+=q;it.com+=c;
+    const u=C.us>=0?(row[C.us]||"").trim().toLowerCase():"";
+    if(u==="picking"){it.pick+=q;it.hasPick=true;}else if(u==="reserve")it.res+=q;else it.oth+=q;
+    it.rows.push({r,q,loc:C.loc>=0?(row[C.loc]||""):"",us:u,ex:s.exp&&s.exp[r]===s.exp[r]?s.exp[r]:NaN});
+  }
+  let items=[...map.values()];
+  if(o.mode==="turun")items=items.filter(it=>it.hasPick&&it.pick<=o.lim&&it.res>0).sort((a,b)=>a.pick-b.pick||b.res-a.res);
+  else items=items.filter(it=>it.tot<=o.lim).sort((a,b)=>a.tot-b.tot||a.desc.localeCompare(b.desc));
+  return{items,C,nItems:map.size,nRows};
+}
+const stkFmt=n=>(Math.round(n*100)/100).toLocaleString("id-ID");
+const stkEx=d=>d===d?dstr(d).replace(/-/g,"/"):"-";
+function stkCard(it,o){
+  const big=o.mode==="turun"?it.pick:it.tot,cls=big<=0?"z":(big<=Math.max(1,o.lim/2)?"l":"");
+  let h='<div class="sk"><div class="skh"><span class="skd">'+esc(it.desc||it.plu)+'</span><span class="skp">'+esc(it.plu)+'</span></div>';
+  h+='<div class="skn '+cls+'">'+stkFmt(big)+'<small>'+(o.mode==="turun"?"di Picking":"total")+''+'</small></div>';
+  h+='<div class="skl">Picking <b>'+stkFmt(it.pick)+'</b> · Reserve <b>'+stkFmt(it.res)+'</b>'+(it.oth?' · Lain <b>'+stkFmt(it.oth)+'</b>':'')+' · Commit <b>'+stkFmt(it.com)+'</b></div>';
+  const live=it.rows.filter(x=>x.q>0);
+  if(o.mode==="turun"){
+    const src=live.filter(x=>x.us==="reserve").sort((a,b)=>(a.ex===a.ex?a.ex:1e12)-(b.ex===b.ex?b.ex:1e12)||b.q-a.q);
+    h+='<div class="skl">Turun dari (exp terdekat dulu):<br>'+src.slice(0,3).map(x=>'<b>'+esc(x.loc)+'</b> · '+stkFmt(x.q)+' · exp '+stkEx(x.ex)).join('<br>')+(src.length>3?'<br>+'+(src.length-3)+' lokasi lain':'')+'</div>';
+    const pk=live.filter(x=>x.us==="picking");
+    if(pk.length)h+='<div class="skl">Lokasi Picking: '+pk.slice(0,3).map(x=>'<b>'+esc(x.loc)+'</b> ('+stkFmt(x.q)+')').join(' · ')+'</div>';
+  }else{
+    const top=live.slice().sort((a,b)=>b.q-a.q);
+    h+='<div class="skl">Lokasi: '+(top.slice(0,4).map(x=>'<b>'+esc(x.loc)+'</b> ('+stkFmt(x.q)+')').join(' · ')||'-')+(top.length>4?' · +'+(top.length-4)+' lainnya':'')+'</div>';
+    const ex=live.map(x=>x.ex).filter(x=>x===x);
+    if(ex.length)h+='<div class="skl">Exp terdekat: <b>'+stkEx(Math.min(...ex))+'</b></div>';
+  }
+  return h+'</div>';
+}
+let stkLast=null;
+function stkRender(){
+  const s=curSheet();if(!s)return;
+  stk={mode:$("stkMode").value,lim:Math.max(0,parseFloat($("stkLim").value)||0),basis:$("stkBasis").value,grp:$("stkGrp").value};
+  lsSet("stk1",JSON.stringify(stk));
+  const res=stkCompute(s,stk);
+  if(res.err){stkLast=null;$("stkInfo").textContent="";$("stkBody").innerHTML='<p style="padding:16px;color:var(--bad)">'+esc(res.err)+'</p>';return;}
+  stkLast={s,res};
+  $("stkInfo").textContent=res.items.length.toLocaleString("id-ID")+" dari "+res.nItems.toLocaleString("id-ID")+" barang · tab: "+s.name+(stk.grp?" · grup: "+stk.grp:"");
+  const MAX=300,list=res.items.slice(0,MAX);
+  $("stkBody").innerHTML=list.length?list.map(it=>stkCard(it,stk)).join("")+(res.items.length>MAX?'<p style="padding:10px;color:var(--mut)">Menampilkan '+MAX+' pertama dari '+res.items.length+'. Pakai CSV untuk semuanya.</p>':''):'<p style="padding:16px;color:var(--mut)">Tidak ada barang yang cocok. Coba naikkan batas qty.</p>';
+  $("stkBody").scrollTop=0;
+}
+function stkOpen(){
+  const s=curSheet();if(!s){err("Buka file dulu.");return;}
+  err("");
+  const gi=s.hdr.findIndex(h=>norm(h)==="groupname"),sl=$("stkGrp");
+  sl.innerHTML='<option value="">Semua grup</option>';
+  if(gi>=0){const set=new Set();for(let r=0;r<s.nr;r++){const g=s.rows[r][gi];if(g)set.add(g);}
+    [...set].sort().slice(0,200).forEach(g=>{const o=document.createElement("option");o.value=g;o.textContent=g;sl.appendChild(o);});}
+  $("stkMode").value=stk.mode;$("stkLim").value=stk.lim;$("stkBasis").value=stk.basis;
+  sl.value=[...sl.options].some(o=>o.value===stk.grp)?stk.grp:"";
+  $("stk").style.display="flex";stkRender();
+}
+function stkCsv(){
+  if(!stkLast)return;
+  const {s,res}=stkLast,q=v=>'"'+String(v).replace(/"/g,'""')+'"';
+  const lines=[["PLU_VITAL","DESCRIPTION","TOTAL","PICKING","RESERVE","LAIN","COMMIT","EXP_TERDEKAT","LOKASI"].map(q).join(",")];
+  for(const it of res.items){
+    const live=it.rows.filter(x=>x.q>0),ex=live.map(x=>x.ex).filter(x=>x===x);
+    lines.push([it.plu,it.desc,it.tot,it.pick,it.res,it.oth,it.com,ex.length?stkEx(Math.min(...ex)):"",live.sort((a,b)=>b.q-a.q).slice(0,6).map(x=>x.loc+" ("+x.q+")").join("; ")].map(q).join(","));
+  }
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob(["\ufeff"+lines.join("\r\n")],{type:"text/csv;charset=utf-8"}));
+  a.download=((s.file||"data").replace(/\.xlsx?m?$/i,""))+"_stok-menipis.csv";
+  document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1500);
+}
+$("bStk").onclick=stkOpen;
+$("stkClose").onclick=()=>{$("stk").style.display="none";};
+$("stkCsv").onclick=stkCsv;
+["stkMode","stkBasis","stkGrp"].forEach(id=>{$(id).onchange=stkRender;});
+$("stkLim").oninput=()=>{clearTimeout(stkRender._t);stkRender._t=setTimeout(stkRender,350);};
 
 /* ---------- Gambar (PNG dari data yang tampil) ---------- */
 const IMGCOLS_DEF="location, description, s_ava_qty, comm_qty, transc_date, exp_date, usage";

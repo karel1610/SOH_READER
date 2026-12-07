@@ -6,23 +6,14 @@ self.addEventListener("install",e=>{
 self.addEventListener("activate",e=>{
   e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));
 });
-/* Halaman (HTML): ambil dari internet dulu supaya selalu versi terbaru; kalau offline, pakai cache.
-   File lain (ikon, manifest): cache dulu karena jarang berubah. */
+/* Buka dari cache dulu (cepat & offline), sambil diam-diam mengambil versi terbaru bila ada internet. */
 self.addEventListener("fetch",e=>{
   const r=e.request;
   if(r.method!=="GET"||new URL(r.url).origin!==location.origin)return;
-  const isPage=r.mode==="navigate"||/\.html$/.test(new URL(r.url).pathname);
-  if(isPage){
-    e.respondWith(
-      fetch(r,{cache:"no-cache"}).then(res=>{
-        if(res&&res.ok){const cp=res.clone();caches.open(CACHE).then(c=>c.put(r,cp));}
-        return res;
-      }).catch(async()=>(await caches.match(r,{ignoreSearch:true}))||(await caches.match("index.html"))||new Response("Offline",{status:503}))
-    );
-    return;
-  }
-  e.respondWith(caches.match(r,{ignoreSearch:true}).then(hit=>hit||fetch(r).then(res=>{
-    if(res&&res.ok){const cp=res.clone();caches.open(CACHE).then(c=>c.put(r,cp));}
-    return res;
-  })));
+  e.respondWith(caches.open(CACHE).then(async c=>{
+    const hit=(await c.match(r,{ignoreSearch:true}))||(r.mode==="navigate"?await c.match("index.html"):null);
+    const net=fetch(r).then(res=>{if(res&&res.ok)c.put(r,res.clone());return res;}).catch(()=>null);
+    if(hit){e.waitUntil(net);return hit;}
+    return (await net)||new Response("Offline",{status:503});
+  }));
 });
