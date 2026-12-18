@@ -1,8 +1,13 @@
-const CACHE="soh-v12";
+const CACHE="soh-v13";
 const ASSETS=["./","index.html","manifest.webmanifest","icon-192.png","icon-512.png","icon-maskable-512.png"];
 
+/* Precache tahan-gagal: kalau satu aset (mis. icon) belum ada di repo, install SW tidak ikut gagal. */
 self.addEventListener("install",e=>{
-  e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS)).then(()=>self.skipWaiting()));
+  e.waitUntil(
+    caches.open(CACHE)
+      .then(c=>Promise.all(ASSETS.map(a=>c.add(new Request(a,{cache:"reload"})).catch(()=>{}))))
+      .then(()=>self.skipWaiting())
+  );
 });
 
 self.addEventListener("activate",e=>{
@@ -22,7 +27,7 @@ self.addEventListener("fetch",e=>{
         if(res&&res.ok)c.put(r,res.clone());
         return res;
       }catch(_){
-        return (await c.match(r,{ignoreSearch:true}))||(await c.match("index.html"))||new Response("Offline",{status:503});
+        return (await c.match(r,{ignoreSearch:true}))||(await c.match("index.html"))||(await c.match("./"))||new Response("Offline",{status:503});
       }
     }
     const hit=await c.match(r,{ignoreSearch:true});

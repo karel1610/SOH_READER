@@ -195,6 +195,7 @@ mark{background:var(--hl);color:inherit;border-radius:3px;padding:0 1px}
     <label><input type="checkbox" id="cDec" checked> termasuk yang berkurang</label>
     <label><input type="checkbox" id="cComm" checked> lama: COMM_QTY &gt; 0</label>
     <label><input type="checkbox" id="cRes" checked> hanya USAGE Reserve</label>
+    <label title="Sembunyikan baris yang LPN-nya masih ada di tab baru (hanya pindah / letdown)"><input type="checkbox" id="cMov"> sembunyikan letdown/pindah</label>
   </span>
   <button class="btn sec" id="cKey" title="Kolom yang dipakai untuk mencocokkan baris">Kunci…</button>
   <button class="btn sec" id="cOff">Tutup bandingkan</button>
@@ -860,6 +861,11 @@ function runCompare(){
   for(let r=0;r<A.nr;r++)A.rows[r][A.chgCol]="";
   if(B.chgCol!=null)for(let r=0;r<B.nr;r++)B.rows[r][B.chgCol]="";
   const pq=qIdx(A),cq=qIdx(B);
+  const ix=(sh,n)=>sh.hdr.findIndex(h=>norm(h)===n);
+  const lcA=ix(A,"lpnnumber"),lcB=ix(B,"lpnnumber"),loB=ix(B,"location"),uA=ix(A,"usage"),uB=ix(B,"usage");
+  A.mv=new Uint8Array(A.nr);
+  const lpB=new Map(); // LPN tab baru -> indeks baris (untuk mendeteksi pindah / letdown)
+  if(lcA>=0&&lcB>=0)for(let r=0;r<B.nr;r++){const l=(B.rows[r][lcB]||"").trim();if(l&&!lpB.has(l))lpB.set(l,r);}
   const cntB=new Map(),cntA=new Map(),TA=new Map(),TB=new Map();
   for(let r=0;r<B.nr;r++){const k=mk(B.rows[r],ck);cntB.set(k,(cntB.get(k)||0)+1);TB.set(k,(TB.get(k)||0)+sumQ(B.rows[r],cq));}
   for(let r=0;r<A.nr;r++){const k=mk(A.rows[r],pk);cntA.set(k,(cntA.get(k)||0)+1);TA.set(k,(TA.get(k)||0)+sumQ(A.rows[r],pq));}
@@ -869,16 +875,41 @@ function runCompare(){
       cntB.set(k,n-1);
       const ta=TA.get(k),tb=TB.get(k);
       if(pq.length&&cq.length&&tb<ta-1e-9){A.dec[r]=1;A.rows[r][A.chgCol]="BERKURANG "+fq(ta)+" → "+fq(tb)+" ("+fq(tb-ta)+")";}
-    }else{A.miss[r]=1;A.rows[r][A.chgCol]="HILANG";}
+    }else{
+      A.miss[r]=1;let t="HILANG";
+      const l=lcA>=0?(A.rows[r][lcA]||"").trim():"",j=l?lpB.get(l):undefined;
+      if(j!==undefined){ // LPN sama masih ada di tab baru = bukan hilang, hanya pindah lokasi
+        A.mv[r]=1;
+        const nl=(loB>=0?B.rows[j][loB]:"")||"",nu=((uB>=0?B.rows[j][uB]:"")||"").trim(),ou=uA>=0?(A.rows[r][uA]||"").trim().toLowerCase():"";
+        t=(ou==="reserve"&&nu.toLowerCase()==="picking"?"LETDOWN":"PINDAH")+" → "+nl+(nu?" ("+nu+")":"")+(/9999$/.test(nl)?" · dummy":"");
+      }
+      A.rows[r][A.chgCol]=t;
+    }
   }
   for(let r=0;r<B.nr;r++){const k=mk(B.rows[r],ck),n=cntA.get(k)||0;if(n>0){cntA.set(k,n-1);B.same[r]=1;B.neu[r]=0;}}
+  /* Cadangan: Reserve hilang yang LPN-nya tidak ketemu, tapi barang + ED yang sama muncul sebagai baris BARU di lokasi dummy (…9999)
+     = kemungkinan letdown dengan LPN berganti. Hanya dugaan, jadi tidak ikut disembunyikan oleh "sembunyikan letdown/pindah". */
+  const dA=ix(A,"description"),eA=ix(A,"expdate"),dB=ix(B,"description"),eB=ix(B,"expdate");
+  if(dA>=0&&eA>=0&&dB>=0&&eB>=0&&loB>=0){
+    const ik=(row,d,e)=>((row[d]||"").trim()+"\u0001"+(row[e]||"").trim()).toLowerCase();
+    const dm=new Map();
+    for(let r=0;r<B.nr;r++){if(!B.neu[r])continue;if(!/9999$/.test((B.rows[r][loB]||"").trim()))continue;const k=ik(B.rows[r],dB,eB);if(!dm.has(k))dm.set(k,r);}
+    for(let r=0;r<A.nr;r++){
+      if(!A.miss[r]||A.mv[r])continue;
+      if(uA>=0&&(A.rows[r][uA]||"").trim().toLowerCase()!=="reserve")continue;
+      const j=dm.get(ik(A.rows[r],dA,eA));if(j===undefined)continue;
+      const nu=((uB>=0?B.rows[j][uB]:"")||"").trim();
+      A.mv[r]=2;A.rows[r][A.chgCol]="KEMUNGKINAN LETDOWN → "+(B.rows[j][loB]||"").trim()+(nu?" ("+nu+")":"")+" · dummy";
+    }
+  }
 }
 function cmpFilter(A){
   const sel=new Uint8Array(A.nr);
   const cc=A.hdr.findIndex(h=>norm(h)==="commqty"),uc=A.hdr.findIndex(h=>norm(h)==="usage");
-  const needC=$("cComm").checked,needR=$("cRes").checked,needD=$("cDec").checked;
+  const needC=$("cComm").checked,needR=$("cRes").checked,needD=$("cDec").checked,needM=$("cMov").checked;
   for(let r=0;r<A.nr;r++){
     if(!(A.miss[r]||(needD&&A.dec[r])))continue;
+    if(needM&&A.mv&&A.mv[r]===1)continue;
     if(needC&&cc>=0){const v=parseFloat(A.rows[r][cc]);if(!(v>0))continue;}
     if(needR&&uc>=0&&(A.rows[r][uc]||"").trim().toLowerCase()!=="reserve")continue;
     sel[r]=1;
@@ -954,7 +985,7 @@ $("cA").onchange=()=>{if(cmp)tryCmp({...cmp,a:+$("cA").value});};
 $("cB").onchange=()=>{if(cmp)tryCmp({...cmp,b:+$("cB").value});};
 $("cSwap").onclick=()=>{if(cmp)tryCmp({...cmp,a:cmp.b,b:cmp.a});};
 $("cMode").onchange=()=>{if(cmp){cmp.mode=$("cMode").value;applyCmp();}};
-$("cComm").onchange=$("cRes").onchange=$("cDec").onchange=()=>{if(cmp)applyCmp();};
+$("cComm").onchange=$("cRes").onchange=$("cDec").onchange=$("cMov").onchange=()=>{if(cmp)applyCmp();};
 $("cKey").onclick=()=>{
   if(!cmp)return;
   const v=prompt('Kolom kunci untuk mencocokkan baris tab lama vs baru (nama header, pisahkan koma).\nSatu baris dianggap "sama" jika semua kolom ini sama.\nContoh tanpa exp_date: location, description',cmpKey);
