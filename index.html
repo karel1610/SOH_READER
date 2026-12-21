@@ -943,6 +943,7 @@ function applyCmp(){
   A.sel=cmpFilter(A);
   const show=m==="hilang"?A:B;
   show.cmpSel=m==="hilang"?A.sel:m==="baru"?B.neu:B.same;
+  if(!show.sort){const lc=show.hdr.findIndex(h=>norm(h)==="location");if(lc>=0)show.sort={c:lc,dir:1};} // default: urut LOCATION naik, supaya hasil tidak acak
   book.forEach(rebuildView);
   cur=null;sel=null;si=book.indexOf(show);
   [...$("sheets").children].forEach((b,j)=>b.classList.toggle("on",j===si));
