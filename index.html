@@ -605,7 +605,7 @@ function crossCheck(bk){
 /* ---------- Lebar kolom (Mode SS = muat selebar layar) ---------- */
 let fit=false;
 function layoutCols(sh){
-  const w0=sh.w0;let w=w0;
+  const hd=sh.hide,w0=hd?sh.w0.map((v,i)=>hd.has(i)?0:v):sh.w0;let w=w0;
   if(fit){
     const avail=Math.max(200,(sc.clientWidth||innerWidth)-RNW-2),tot=w0.reduce((a,b)=>a+b,0);
     if(tot>avail){
@@ -617,6 +617,7 @@ function layoutCols(sh){
       }
     }
   }
+  if(hd)w=w.map((v,i)=>hd.has(i)?0:v);
   sh.w=w;sh.x=[];let a=0;for(const v of w){sh.x.push(a);a+=v;}sh.tw=a;
 }
 /* ---------- Filter, urutan, view ---------- */
@@ -694,8 +695,9 @@ $("bFit").onclick=()=>{
 $("bCsv").onclick=()=>{
   const s=curSheet();if(!s)return;
   const q=v=>{v=String(v||"");if(/^0\d+$/.test(v)||/^\d{12,}$/.test(v))return '="'+v+'"';return /[";\r\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;};
-  const out=["sep=;",s.hdr.map(q).join(";")];
-  for(const r of s.view)out.push(s.rows[r].map(q).join(";"));
+  const keep=s.hdr.map((_,i)=>i).filter(i=>!(s.hide&&s.hide.has(i)));
+  const out=["sep=;",keep.map(i=>q(s.hdr[i])).join(";")];
+  for(const r of s.view)out.push(keep.map(i=>q(s.rows[r][i])).join(";"));
   const blob=new Blob(["﻿"+out.join("\r\n")],{type:"text/csv;charset=utf-8"});
   const a=document.createElement("a");a.href=URL.createObjectURL(blob);
   a.download=((curSheet()&&curSheet().file||"data").replace(/\.xlsx?m?$/i,""))+"_filter.csv";
@@ -788,7 +790,8 @@ function cardHtml(s,r,C,T){
     +(g(C.us)?'<span class="tag">'+esc(g(C.us))+'</span> ':'')+'<span class="no">#'+(r+1)+'</span></span></div>';
   if(C.desc>=0)h+='<div class="ds">'+esc(g(C.desc))+'</div>';
   const kv=(lab,c,cls)=>c>=0?'<div><span>'+lab+'</span> <b'+(cls?' class="'+cls+'"':'')+'>'+esc(g(c)||"-")+'</b></div>':"";
-  h+='<div class="g">'+kv("Qty",C.ava)+kv("Commit",C.com)+kv("Transaksi",C.tr)+kv("Exp",C.ex,C.ex>=0?expCls(s,r,T):"")+'</div>';
+  const inC=!!(cmp&&s.cmpSel&&cmp.mode==="hilang"&&s.chgCol!=null);
+  h+='<div class="g">'+(inC?"":kv("Qty",C.ava)+kv("Commit",C.com))+kv("Transaksi",C.tr)+kv("Exp",C.ex,C.ex>=0?expCls(s,r,T):"")+'</div>';
   const msg=[];
   if(s.chgCol!=null&&row[s.chgCol])msg.push(row[s.chgCol]);
   if(s.chkCol>=0&&row[s.chkCol])msg.push("⚠ "+row[s.chkCol]);
@@ -935,7 +938,7 @@ function cmpWarn(){ // beri tahu bila filter lain (kolom/exp) menyembunyikan seb
   if(!A||!B||!A.sel)return;
   const show=m==="hilang"?A:B,want=m==="hilang"?cmpSum(A.sel):m==="baru"?cmpSum(B.neu):cmpSum(B.same);
   const w=show.view.length<want?"  ·  ⚠ Hanya "+show.view.length.toLocaleString("id-ID")+" dari "+want.toLocaleString("id-ID")+" baris tampil karena ada filter lain aktif. Tekan Reset filter.":"";
-  $("cInfo").textContent="Kunci pencocokan: "+cmpKey+w;
+  $("cInfo").textContent=(m==="hilang"?"Baris dari "+A.name+" (LAMA). Kolom tersedia/commit disembunyikan; lihat kolom PERUBAHAN (lama → baru).  ·  ":"")+"Kunci pencocokan: "+cmpKey+w;
 }
 function applyCmp(){
   const A=book[cmp.a],B=book[cmp.b],m=cmp.mode;
@@ -943,6 +946,11 @@ function applyCmp(){
   A.sel=cmpFilter(A);
   const show=m==="hilang"?A:B;
   show.cmpSel=m==="hilang"?A.sel:m==="baru"?B.neu:B.same;
+  // Mode hilang/berkurang: kolom tersedia & commit (angka tab LAMA) disembunyikan supaya tidak tertukar dengan nilai sekarang;
+  // angka lama → baru ada di kolom PERUBAHAN.
+  book.forEach(t=>{t.hide=null;});
+  if(m==="hilang"&&show.chgCol!=null){const ixc=n=>show.hdr.findIndex(h=>norm(h)===n);show.hide=new Set([ixc("savaqty"),ixc("commqty")].filter(c=>c>=0));}
+  book.forEach(t=>layoutCols(t));
   if(!show.sort){const lc=show.hdr.findIndex(h=>norm(h)==="location");if(lc>=0)show.sort={c:lc,dir:1};} // default: urut LOCATION naik, supaya hasil tidak acak
   book.forEach(rebuildView);
   cur=null;sel=null;si=book.indexOf(show);
@@ -953,7 +961,8 @@ function applyCmp(){
 function cmpOff(quiet){
   if(!cmp)return;
   cmp=null;
-  book.forEach(t=>{t.cmpSel=null;if(t.chgCol!=null)for(let r=0;r<t.nr;r++)t.rows[r][t.chgCol]="";});
+  book.forEach(t=>{t.cmpSel=null;t.hide=null;if(t.chgCol!=null)for(let r=0;r<t.nr;r++)t.rows[r][t.chgCol]="";});
+  book.forEach(t=>layoutCols(t));
   $("cbar").style.display="none";
   if(quiet)return;
   book.forEach(rebuildView);setSheet(si);
@@ -1148,7 +1157,11 @@ async function makeImages(){
   for(const n of names){const c=s.hdr.findIndex(h=>norm(h)===n);if(c>=0&&!cols.includes(c))cols.push(c);}
   if(!cols.length)cols=s.hdr.map((_,i)=>i);
   const inCmp=!!(cmp&&s.cmpSel);
-  if(inCmp&&cmp.mode==="hilang"&&s.chgCol!=null&&!cols.includes(s.chgCol))cols.push(s.chgCol);
+  if(inCmp&&cmp.mode==="hilang"&&s.chgCol!=null){
+    const ia=s.hdr.findIndex(h=>norm(h)==="savaqty"),ic=s.hdr.findIndex(h=>norm(h)==="commqty");
+    cols=cols.filter(c=>c!==ia&&c!==ic);
+    if(!cols.includes(s.chgCol))cols.push(s.chgCol);
+  }
   const CAP=1500,all=imgFilter(s),N=all.length,rows=all.slice(0,CAP);
   const imgQv=($("imgQ").value||"").trim();
   const W=1100,FS=22,LH=28,PX=12,PY=7;
@@ -1377,6 +1390,7 @@ function setSheet(i){
   const tw=RNW+s.tw;szEl.style.width=tw+"px";
   let h='<div class="rn"></div>';
   s.hdr.forEach((n,c)=>{
+    if(s.hide&&s.hide.has(c))return;
     const so=s.sort&&s.sort.c===c?(s.sort.dir>0?" ▲":" ▼"):"";
     h+=`<div class="h${s.filters[c]?" act":""}" data-c="${c}" style="width:${s.w[c]}px" title="${esc(n)} — klik untuk filter/urutkan">${esc(n)}${so}<span class="fb">▾</span></div>`;
   });
@@ -1408,6 +1422,7 @@ function render(){
     const r=V[i],row=s.rows[r];
     h+=`<div class="r"><div class="rn">${r+1}</div>`;
     for(let c=0;c<s.nc;c++){
+      if(s.hide&&s.hide.has(c))continue;
       let cl="c";
       if(ms&&ms.has(r*1000+c))cl+=" m";
       if(cur&&cur.s===si&&cur.r===r&&cur.c===c)cl+=" cur";
